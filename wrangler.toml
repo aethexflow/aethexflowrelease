@@ -1,0 +1,44 @@
+name = "aethexflowrelease"
+main = "worker/index.mjs"
+compatibility_date = "2025-09-27"
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/aethi/*"]
+[vars]
+APP_VERSION = "1.0.0"
+CF_HYDROGEN_MODEL = "google/gemini-4-hydrogen"
+GOOGLE_HYDROGEN_MODEL = "gemini-4-hydrogen"
+HYDROGEN_CF_ENABLED = "true"
+HYDROGEN_GOOGLE_ENABLED = "true"
+GOOGLE_IMAGE_MODEL = "gemini-nano-banana-3"
+GOOGLE_VIDEO_MODEL = "gemini-omni-1.2-flash"
+GOOGLE_IMAGE_ENABLED = "true"
+GOOGLE_VIDEO_ENABLED = "true"
+MEDIA_REQUESTS_PER_10MIN = "8"
+MEDIA_GLOBAL_REQUESTS_PER_10MIN = "40"
+CHAT_RETENTION_HOURS = "24"
+AI_USER_DAILY_UNITS = "100"
+AI_GLOBAL_DAILY_UNITS = "1000"
+# Enable only when the selected provider model supports background Interactions.
+GOOGLE_MEDIA_BACKGROUND = "false"
+ALLOW_REGISTRATION = "true"
+[[d1_databases]]
+binding = "DB"
+database_name = "aethexflow-studio"
+database_id = "cf92b595-7d1b-411d-8404-3410bc2fd387"
+migrations_dir = "migrations"
+[triggers]
+crons = ["* * * * *", "0 * * * *"]
+
+[limits]
+cpu_ms = 30000
+
+[ai]
+binding = "AI"
+
+# Uncomment after creating a private bucket; use the existing product R2 if desired.
+# [[r2_buckets]]
+# binding = "ASSETS_BUCKET"
+# bucket_name = "aethexflow-assets"

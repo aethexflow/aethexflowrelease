@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aethexflow.online/schemas/packet-v1.json",
+  "title": "AethexFlow Text Packet v1",
+  "description": "A two-dimensional text packet: a header block plus a fixed column set and rows. Designed to carry file trees, zip manifests, binary blobs and arbitrary tables through an AI pipeline as compact, diffable, schema-validated text.",
+  "type": "object",
+  "required": ["packet", "version", "kind", "columns", "rows"],
+  "additionalProperties": false,
+  "properties": {
+    "packet": { "const": "aethexflow.packet" },
+    "version": { "const": 1 },
+    "kind": {
+      "enum": ["file_tree", "zip_manifest", "blob", "table", "diff"],
+      "description": "file_tree = files and folders. zip_manifest = archive entries. blob = base64 chunks. table = generic rows. diff = before/after changes."
+    },
+    "meta": {
+      "type": "object",
+      "description": "Header block. Free-form key/value, but these keys are reserved.",
+      "additionalProperties": { "type": ["string", "number", "boolean"] },
+      "properties": {
+        "root": { "type": "string", "description": "Workspace-relative root for all paths." },
+        "archive": { "type": "string", "description": "Archive filename for zip_manifest." },
+        "generated_at": { "type": "string", "format": "date-time" },
+        "encoding": { "type": "string", "enum": ["utf-8", "base64"] },
+        "note": { "type": "string" }
+      }
+    },
+    "columns": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+      "description": "Column names, in order. Every row must have exactly this many cells."
+    },
+    "rows": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": {
+        "type": "array",
+        "items": { "type": ["string", "number", "boolean", "null"] }
+      },
+      "description": "Two-dimensional body. Each row is an array of cells matching columns."
+    },
+    "truncated": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when rows were cut to fit a size budget."
+    },
+    "total_rows": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Row count before truncation."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Hash of the canonical text form, for integrity checks."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "file_tree" } } },
+      "then": {
+        "properties": {
+          "columns": {
+            "contains": { "const": "path" },
+            "description": "file_tree requires a path column."
+          }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "zip_manifest" } } },
+      "then": {
+        "properties": {
+          "columns": { "contains": { "const": "entry" } },
+          "meta": { "required": ["archive"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "blob" } } },
+      "then": {
+        "properties": {
+          "columns": { "contains": { "const": "chunk" } },
+          "meta": { "required": ["encoding"] }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "kind": { "const": "diff" } } },
+      "then": {
+        "properties": {
+          "columns": { "contains": { "const": "change" } }
+        }
+      }
+    }
+  ],
+  "examples": [
+    {
+      "packet": "aethexflow.packet",
+      "version": 1,
+      "kind": "file_tree",
+      "meta": { "root": "workspace/", "generated_at": "2026-12-28T02:00:00Z" },
+      "columns": ["path", "type", "bytes", "sha256", "mode"],
+      "rows": [
+        ["src/", "dir", null, null, "755"],
+        ["src/index.ts", "file", 4210, "a1b2c3d4", "644"],
+        ["assets/logo.png", "file", 18234, "d4e5f6a7", "644"]
+      ],
+      "truncated": false,
+      "total_rows": 3
+    },
+    {
+      "packet": "aethexflow.packet",
+      "version": 1,
+      "kind": "zip_manifest",
+      "meta": { "archive": "build.zip", "generated_at": "2026-12-28T02:00:00Z" },
+      "columns": ["entry", "bytes", "crc32", "method"],
+      "rows": [
+        ["src/index.ts", 4210, "8A3F21C4", "deflate"],
+        ["assets/logo.png", 18234, "1B2C3D4E", "store"]
+      ],
+      "truncated": false,
+      "total_rows": 2
+    }
+  ]
+}

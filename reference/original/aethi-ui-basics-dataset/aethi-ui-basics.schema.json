@@ -1,0 +1,103 @@
+{
+  "dataset": "aethi_ui_basics",
+  "version": "1.0.0",
+  "schema_version": 1,
+  "purpose": "Local UI grounding for Aethi. Lets the agent understand Windows UI without calling any AI model and without sending user data off the machine.",
+  "design_notes": {
+    "text_not_images": "Icons as images break across themes, DPI, dark mode and Windows versions. Store semantics, not pixels.",
+    "uia_first": "Layer 1 is the Windows UI Automation tree. This dataset is layer 2, the fallback for apps that expose UIA poorly.",
+    "glyph_source": "Extract glyph names from the shipped font files (segmdl2.ttf, SegoeIcons.ttf) rather than hardcoding codepoints. The font is authoritative.",
+    "privacy": "Layers 1 and 2 make decisions with zero network calls. No screenshot leaves the device."
+  },
+  "layers": [
+    { "id": 1, "name": "uia_tree", "ai_call": false, "covers": "standard Win32 / WPF / UWP apps" },
+    { "id": 2, "name": "rule_table", "ai_call": false, "covers": "this dataset" },
+    { "id": 3, "name": "local_vision", "ai_call": "local_only", "covers": "custom-drawn UI, canvas apps" },
+    { "id": 4, "name": "cloud_ai", "ai_call": true, "covers": "everything else", "requires_user_opt_in": true }
+  ],
+  "control_types": [
+    { "type": "Button", "meaning": "clickable action", "action": "invoke" },
+    { "type": "Edit", "meaning": "text input field", "action": "set_value" },
+    { "type": "CheckBox", "meaning": "on/off toggle", "action": "toggle" },
+    { "type": "RadioButton", "meaning": "one of a set", "action": "select" },
+    { "type": "ComboBox", "meaning": "dropdown choice", "action": "select_item" },
+    { "type": "MenuItem", "meaning": "command in a menu", "action": "invoke" },
+    { "type": "TabItem", "meaning": "switch section", "action": "select" },
+    { "type": "Hyperlink", "meaning": "navigates away", "action": "invoke" },
+    { "type": "ListItem", "meaning": "selectable row", "action": "select" },
+    { "type": "TreeItem", "meaning": "expandable node", "action": "expand_or_select" },
+    { "type": "Slider", "meaning": "range value", "action": "set_range_value" },
+    { "type": "Spinner", "meaning": "numeric stepper", "action": "set_value" },
+    { "type": "Text", "meaning": "read-only label", "action": "read" },
+    { "type": "Window", "meaning": "top-level container", "action": "focus" },
+    { "type": "Pane", "meaning": "layout container, usually not clickable", "action": "none" },
+    { "type": "ScrollBar", "meaning": "scroll control", "action": "scroll" }
+  ],
+  "label_intents": [
+    { "intent": "commit", "labels": ["ok", "save", "apply", "yes", "confirm", "submit", "done", "continue", "finish"], "risk": "low" },
+    { "intent": "dismiss", "labels": ["cancel", "close", "no", "back", "dismiss", "later", "skip", "x"], "risk": "low" },
+    { "intent": "destructive", "labels": ["delete", "remove", "format", "uninstall", "erase", "reset", "clear all", "overwrite"], "risk": "high", "requires_approval": true },
+    { "intent": "navigate", "labels": ["next", "previous", "back", "forward", "home"], "risk": "low" },
+    { "intent": "help", "labels": ["help", "?", "learn more", "about"], "risk": "none" },
+    { "intent": "elevate", "labels": ["yes", "allow", "run as administrator"], "risk": "critical", "requires_approval": true, "note": "UAC prompt — never auto-approve" }
+  ],
+  "glyph_table": {
+    "source": "C:\\Windows\\Fonts\\segmdl2.ttf, C:\\Windows\\Fonts\\SegoeIcons.ttf",
+    "extraction": "Parse the font 'post' table for glyph names and 'cmap' for codepoints. Do not hardcode codepoints — they differ between MDL2 and Fluent Icons.",
+    "expected_names": ["Cancel", "Save", "Copy", "Delete", "Add", "ChevronDown", "ChevronUp", "Settings", "Search", "Refresh", "OpenFile", "SaveAs", "Edit", "Share", "Download", "Upload", "Back", "Forward", "Close", "More"],
+    "mapping_rule": "glyph name → intent. 'Cancel' and 'Close' → dismiss. 'Delete' → destructive. 'Save' → commit."
+  },
+  "shortcuts": [
+    { "keys": "Ctrl+S", "intent": "commit" },
+    { "keys": "Ctrl+Z", "intent": "undo" },
+    { "keys": "Ctrl+C", "intent": "copy" },
+    { "keys": "Ctrl+V", "intent": "paste" },
+    { "keys": "Ctrl+A", "intent": "select_all" },
+    { "keys": "Enter", "intent": "commit" },
+    { "keys": "Esc", "intent": "dismiss" },
+    { "keys": "Tab", "intent": "next_field" },
+    { "keys": "Shift+Tab", "intent": "previous_field" },
+    { "keys": "Alt+F4", "intent": "close_window" },
+    { "keys": "F5", "intent": "refresh" }
+  ],
+  "dialog_patterns": [
+    {
+      "pattern": "file_open",
+      "signature": "Edit control labelled 'File name' + Button 'Open' + TreeItem drive list",
+      "steps": ["set_value on the filename Edit", "invoke the Open Button"],
+      "avoid": "Do not click through the folder tree when a direct path can be typed."
+    },
+    {
+      "pattern": "file_save",
+      "signature": "Edit 'File name' + ComboBox 'Save as type' + Button 'Save'",
+      "steps": ["set_value on the filename Edit", "select_item on the type ComboBox if needed", "invoke Save"],
+      "avoid": "Check for an existing file overwrite prompt before invoking Save."
+    },
+    {
+      "pattern": "confirm_dialog",
+      "signature": "Window with exactly two Buttons, one matching a commit label and one a dismiss label",
+      "steps": ["read the dialog Text to determine what is being confirmed", "only then invoke a Button"],
+      "avoid": "Never auto-commit a dialog whose text you have not read."
+    },
+    {
+      "pattern": "uac_prompt",
+      "signature": "Secure desktop, shield glyph, Buttons 'Yes' / 'No'",
+      "steps": ["stop", "surface to the user"],
+      "avoid": "Never automate. Requires human presence by design."
+    }
+  ],
+  "resolution_order": [
+    "1. Query UIA for the target window's tree",
+    "2. Match control type + label against control_types and label_intents",
+    "3. If a dialog_pattern signature matches, follow that pattern's steps",
+    "4. If no match, fall back to local vision",
+    "5. Only if the user opted in, fall back to cloud AI"
+  ],
+  "safety_rules": [
+    "Any step whose intent is 'destructive' or 'elevate' requires explicit user approval",
+    "Never invoke a Button whose label you have not resolved",
+    "Never automate the UAC secure desktop",
+    "Prefer set_value over simulated typing when an Edit control is available",
+    "Prefer invoke over coordinate clicks when a UIA element is available"
+  ]
+}

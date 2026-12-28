@@ -1,0 +1,125 @@
+AethexFlow 1.0.0 verification — this pass (bug sweep requested by owner)
+Date: 2026-12-28 (re-run in a sandbox with working npm registry access)
+
+$ npm install --no-audit --no-fund
+added 276 packages in 22s
+Exit: 0
+
+$ npx tsc --noEmit
+(no errors)
+Exit: 0
+
+$ npx vite build
+vite v7.1.7 building for production...
+✓ 2310 modules transformed.
+dist/index.html                     1.03 kB
+dist/assets/index-*.css            87.08 kB
+dist/assets/index-*.js           1,306.56 kB (gzip 426.04 kB)
+✓ built in 5.71s
+Exit: 0
+
+$ node sitemap-gen.js
+Exit: 0 (dist/sitemap.xml generated)
+
+$ npm test   (node --test test/*.test.mjs)
+tests 3, pass 3, fail 0
+Exit: 0
+
+$ npx tsx --test src/server/*.test.ts src/utils/*.test.ts
+BEFORE fixes: tests 38, pass 36, fail 2
+  - not ok: sanitizeWorkflowGraphForFirestore enforces node/edge limits (45 !== 40)
+  - not ok: executes TRUE branch when condition passes (pdfStep.status 'error' !== 'executed')
+AFTER fixes:  tests 38, pass 38, fail 0
+Exit: 0
+
+$ node --check worker/*.mjs  (all 15 files incl. aethi-brain.mjs)
+all PASS
+Exit: 0
+
+$ python3 -m unittest discover -s test -p "test_*.py"
+Ran 3 tests, OK
+Exit: 0
+
+$ npm audit --omit=dev
+found 0 vulnerabilities
+
+Files changed in this pass:
+  src/utils/firestoreSanitize.ts   (added node/edge caps)
+  src/utils/workflowDag.ts         (added real crypto-vault + pdf-compressor handlers to defaultToolRunner)
+  eslint.config.mjs                (removed — stale, broken, unused by any script)
+
+Not verified here (needs real accounts/infra, honestly out of scope for a local sandbox):
+  Cloudflare staging deploy, real Google OAuth, real GitHub token, real provider billing,
+  signed Windows Aethi manifest, manual browser QA.
+
+------------------------------------------------------------
+Everything below this line is the original v5.3 verification log, kept for history.
+
+AethexFlow 5.3 final source verification
+Date: 2026-12-28
+v24.24.0
+11.21.3
+
+$ npm install --no-audit --no-fund --fetch-retries=0 --fetch-timeout=10000
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+npm error code E403
+npm error 403 403 Forbidden - GET https://registry.npmjs.org/@google%2fgenai
+npm error 403 In most cases, you or one of your dependencies are requesting a package version that is forbidden by your security policy, or on a server you do not have access to.
+npm error A complete log of this run can be found in: /home/agent/.npm/_logs/2026-12-28T18_54_06_896Z-debug-0.log
+Exit: 1 (registry access blocked)
+
+$ npm run lint (tsc --noEmit)
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> aethexflow@5.3.0 lint
+> tsc --noEmit
+
+sh: 1: tsc: not found
+Exit: 127
+
+$ npm run build (vite build && node sitemap-gen.js)
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> aethexflow@5.3.0 build
+> vite build && node sitemap-gen.js
+
+sh: 1: vite: not found
+Exit: 127
+
+$ npm test
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> aethexflow@5.3.0 test
+> node --test test/*.test.mjs
+
+✔ authentication, D1 isolation, owner protection and signed Aethi round trip (519.102572ms)
+✔ Hydrogen transports, private media and project generation contracts (157.291535ms)
+✔ website packet, ZIP, private uploads, policies, async AI, budgets, contacts and real connector adapters (285.905741ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1203.527859
+Exit: 0
+
+$ node --check worker/*.mjs (individual files)
+worker/admin.mjs: PASS
+worker/ai-jobs.mjs: PASS
+worker/binary.mjs: PASS
+worker/budget.mjs: PASS
+worker/connectors.mjs: PASS
+worker/context.mjs: PASS
+worker/hydrogen.mjs: PASS
+worker/index.mjs: PASS
+worker/media.mjs: PASS
+worker/packets.mjs: PASS
+worker/policy.mjs: PASS
+worker/provider-config.mjs: PASS
+worker/storage.mjs: PASS
+worker/zip.mjs: PASS
+
+$ diff -qr ../release-52/desktop desktop; cmp ../release-52/public/downloads/aethi.py public/downloads/aethi.py
+Exit: 0

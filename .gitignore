@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.env*
+.dev.vars*
+*.log
+*.db
+*.sqlite*
+__pycache__/
+desktop/config.json

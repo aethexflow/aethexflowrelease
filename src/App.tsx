@@ -254,7 +254,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen flex w-full transition-colors duration-300 font-sans ${
+      className={`afx-workspace min-h-screen flex w-full transition-colors duration-300 font-sans ${
         isDark ? 'bg-[#0a0b0f] text-[#f1f3f9]' : 'bg-[#fafafa] text-neutral-900'
       }`}
     >
@@ -296,7 +296,7 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header Bar */}
         <header
-          className={`h-16 px-4 sm:px-6 flex items-center justify-between border-b shrink-0 backdrop-blur-xl z-20 ${
+          className={`h-16 px-3 sm:px-6 flex items-center justify-between border-b shrink-0 backdrop-blur-xl z-20 ${
             isDark
               ? 'bg-[#0e1017]/90 border-neutral-800/80'
               : 'bg-white/90 border-neutral-200 shadow-sm'
@@ -334,14 +334,14 @@ export default function App() {
           </div>
 
           {/* Right Header Controls (Download Aethi button shifted to top right) */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={handleDownloadAethiClient}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold shadow-sm shadow-red-600/30 transition-all hover:scale-105"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Download Aethi</span>
+              <span className="hidden sm:inline">Download Aethi</span><span className="sm:hidden">Aethi</span>
             </button>
 
             <button

@@ -1,4 +1,3 @@
-import {HydrogenControls, isHydrogen, type HydrogenOptions} from './HydrogenControls';
 import { api, waitCommand,runAIJob,friendlyError } from '../utils/api';
 import { localStore } from '../utils/localStore';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -122,7 +121,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
     },
   ]);
   const [selectedProfile, setSelectedProfile] = useState<string>('auto');
-  const [hydrogenOptions,setHydrogenOptions]=useState<HydrogenOptions>({search:true});
   const [inspectorOpen,setInspectorOpen]=useState(false),[packet,setPacket]=useState<any>(null),[aiJob,setAIJob]=useState(''),[aiStatus,setAIStatus]=useState(''),[copyState,setCopyState]=useState('');
 
   const [chatTitles, setChatTitles] = useState<ChatThreadTitleItem[]>([]);
@@ -534,7 +532,7 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
       const requestPacket={schema:'aethexflow.chat.packet.v1',message:text,parts:pendingFiles.map(({previewUrl,...f})=>f),meta:{language:'auto',source:'website'}};
       setPacket({request:{...requestPacket,parts:requestPacket.parts.map(({dataBase64,...f})=>({...f,...(dataBase64?{inlineBytes:'[native media omitted from inspector]'}:{})}))},response:null});
       setAIStatus('queued');
-      const data=await runAIJob('chat',{packet:requestPacket,history:historyPayload,providerProfile:selectedProfile,hydrogenOptions,threadId:activeThreadId,deviceId,siteContext},setAIJob,setAIStatus);
+      const data=await runAIJob('chat',{packet:requestPacket,history:historyPayload,providerProfile:selectedProfile,threadId:activeThreadId,deviceId,siteContext},setAIJob,setAIStatus);
       if(data.packet)setPacket(data.packet);
       if (data.threadTitle) {
         setActiveThreadTitle(String(data.threadTitle));
@@ -668,7 +666,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
                 </option>
               ))}
             </select>
-            {isHydrogen(selectedProfile)&&<details className="text-xs shrink-0"><summary className="cursor-pointer px-2 py-1">Tuning</summary><div className="absolute z-40 right-5 max-w-[calc(100vw-2.5rem)] w-[520px] bg-white text-neutral-900 border border-neutral-300 shadow-xl rounded-xl p-4"><p className="text-xs mb-3 text-amber-700">Cloud selected. Your prompt and attachments are sent to the selected provider.</p><HydrogenControls value={hydrogenOptions} onChange={setHydrogenOptions}/></div></details>}
 
             <button
               type="button"
@@ -1194,7 +1191,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
         )}
 
         <div className="flex flex-wrap gap-2 text-xs items-center">
-          <label className="flex gap-1 items-center"><input type="checkbox" checked={hydrogenOptions.search!==false} onChange={e=>setHydrogenOptions(o=>({...o,search:e.target.checked}))}/>Live search</label>
           <button type="button" className="border rounded px-2 py-1" onClick={()=>setInspectorOpen(v=>!v)}>JSON Packet Inspector</button>
           {['/help','/status','/json','/clear','/aethi','/youtube'].map(c=><button type="button" key={c} className="border rounded px-2 py-1" onClick={()=>setInputMessage(c+' ')}>{c}</button>)}
         </div>

@@ -21,7 +21,7 @@ function saveOutput(text:string,name:string,type='text/plain'){const url=URL.cre
 function readRef(file:File):Promise<Ref>{return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(new Error('Reference file could not be read'));reader.onload=()=>resolve({name:file.name,mimeType:file.type,dataBase64:String(reader.result).split(',')[1]||''});reader.readAsDataURL(file)})}
 export function AIStudio({theme}:{theme:'dark'|'light'}){
  const {user,openSignIn,isAdmin}=useAuth();
- const dark=theme==='dark',panel='rounded-2xl border p-5 '+(dark?'bg-[#151722] border-neutral-800':'bg-white border-neutral-200');
+ const dark=theme==='dark',panel='afx-glass rounded-2xl border p-4 sm:p-5 '+(dark?'bg-[#151722]/90 border-neutral-800':'bg-white/85 border-neutral-200');
  const [mode,setMode]=useState<Mode>('tuning'),[provider,setProvider]=useState('hydrogen-cf'),[profiles,setProfiles]=useState<ProviderProfile[]>([]),[media,setMedia]=useState<MediaProfile[]>([]);
  const [prompt,setPrompt]=useState(''),[system,setSystem]=useState(''),[options,setOptions]=useState<HydrogenOptions>({}),[result,setResult]=useState<Result|null>(null);
  const [projectMode,setProjectMode]=useState(true),[selectedFile,setSelectedFile]=useState('');
@@ -32,7 +32,7 @@ export function AIStudio({theme}:{theme:'dark'|'light'}){
  const mediaMode=mode==='image'||mode==='video';
  const available=mediaMode?media.find(p=>p.kind===mode)?.available:profiles.find(p=>p.id===provider)?.available;
  const mounted=useRef(true);
- const reload=async()=>{if(!user)return;try{const [p,m,j,a]=await Promise.all([api('/api/providers'),api('/api/media/profiles'),api('/api/media/jobs'),api('/api/ai/jobs')]);if(mounted.current){setProfiles(p.profiles.filter((p:ProviderProfile)=>isHydrogen(p.id)));setMedia(m.profiles);setJobs(j.jobs);setRecentAI(a.jobs)}}catch(e:any){if(mounted.current)setError(e.message)}};
+ const reload=async()=>{if(!user)return;try{const results=await Promise.allSettled([api('/api/providers'),api('/api/media/profiles'),api('/api/media/jobs'),api('/api/ai/jobs')]);if(mounted.current){const [p,m,j,a]=results;if(p.status==='fulfilled')setProfiles(p.value.profiles.filter((p:ProviderProfile)=>isHydrogen(p.id)));if(m.status==='fulfilled')setMedia(m.value.profiles);if(j.status==='fulfilled')setJobs(j.value.jobs);if(a.status==='fulfilled')setRecentAI(a.value.jobs);const failed=results.filter(x=>x.status==='rejected').length;if(failed)setError(`${failed} studio service(s) could not load. Other available services remain usable.`);}}catch(e:any){if(mounted.current)setError(e.message)}};
  useEffect(()=>{mounted.current=true;void reload();if(user){try{const prefs=JSON.parse(localStore.getItem('afx_studio_tuning_'+user.uid)||'null');if(prefs){setOptions(prefs.options||{});setSystem(prefs.system||'');if(isHydrogen(prefs.provider))setProvider(prefs.provider)}}catch{}}return()=>{mounted.current=false}},[user?.uid]);
  const activeIds=jobs.filter(j=>['queued','processing','submitting','retrieving'].includes(j.status)).map(j=>j.id).join(',');
  useEffect(()=>{if(!activeIds||!user)return;let stop=false;let running=false;const refresh=async()=>{if(running)return;running=true;try{for(const id of activeIds.split(',')){const d=await api('/api/media/jobs?id='+encodeURIComponent(id));if(!stop)setJobs(old=>old.map(j=>j.id===id?d.job:j))}}catch(e:any){if(!stop)setError(e.message)}finally{running=false}};const timer=setInterval(refresh,6000);return()=>{stop=true;clearInterval(timer)}},[activeIds,user?.uid]);

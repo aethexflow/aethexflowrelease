@@ -36,6 +36,8 @@ export const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
   onCloseMobile,
 }) => {
   const isDark = theme === 'dark';
+  const [query,setQuery]=React.useState('');
+  const filtered=titles.filter(item=>item.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
 
   const sidebarContent = (
     <div
@@ -105,6 +107,7 @@ export const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
         </p>
       </div>
 
+      <div className="px-3 pt-3"><input aria-label="Search conversations" placeholder="Search conversations" value={query} onChange={e=>setQuery(e.target.value)} className="w-full rounded-lg border border-neutral-500/30 bg-transparent px-3 py-2 text-xs" /></div>
       {/* Titles-Only List */}
       <nav
         aria-label="Past conversation titles"
@@ -131,7 +134,7 @@ export const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
             </p>
           </div>
         ) : (
-          titles.map((item) => {
+          filtered.length===0 ? <p className="p-3 text-xs text-neutral-500">No matching conversations.</p> : filtered.map((item) => {
             const isActive = item.thread_id === activeThreadId;
             return (
               <div
@@ -166,7 +169,7 @@ export const ChatHistorySidebar: React.FC<ChatHistorySidebarProps> = ({
                     e.stopPropagation();
                     onDeleteThread(item.thread_id);
                   }}
-                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1.5 mr-1 rounded text-neutral-500 hover:text-red-500 transition-opacity shrink-0"
+                  className="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 p-1.5 mr-1 rounded text-neutral-500 hover:text-red-500 transition-opacity shrink-0"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

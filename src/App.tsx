@@ -449,7 +449,7 @@ export default function App() {
                 />
               )}
 
-              {activeTab === 'ai-studio' && <AIStudio theme={theme}/>}
+              {activeTab === 'ai-studio' && <AIStudio theme={theme} onAskChat={text=>{setPendingChatPrompt(text);setActiveTab('chat')}}/>}
               {activeTab === 'studio' && (
                 <VideoStudioEditor
                   theme={theme}
@@ -594,3 +594,4 @@ export default function App() {
     </div>
   );
 }
+

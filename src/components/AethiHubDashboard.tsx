@@ -18,9 +18,10 @@ export const AethiHubDashboard: React.FC<AethiHubDashboardProps> = ({
   const isDark = theme === 'dark';
   const [deviceId,setDeviceId]=useState('');
   const [online,setOnline]=useState(false);
+  const [connectionState,setConnectionState]=useState<'checking'|'ready'|'error'>('checking');
   const workerUrl=window.location.origin;
   const [activeSubTab,setActiveSubTab]=useState<'overview'|'tasks'|'storage'|'client'|'executor'>('overview');
-  useEffect(()=>{let alive=true;const refresh=async()=>{try{const d=await api('/api/devices');if(alive){const dev=d.devices.find((x:any)=>x.online);setOnline(!!dev);setDeviceId(dev?.id||'');}}catch{if(alive)setOnline(false)}};void refresh();const timer=setInterval(refresh,5000);return()=>{alive=false;clearInterval(timer)}},[]);
+  useEffect(()=>{let alive=true;const refresh=async()=>{try{const d=await api('/api/devices');if(alive){const dev=d.devices.find((x:any)=>x.online);setOnline(!!dev);setDeviceId(dev?.id||'');setConnectionState('ready');}}catch{if(alive){setOnline(false);setConnectionState('error');}}};void refresh();const timer=setInterval(refresh,5000);return()=>{alive=false;clearInterval(timer)}},[]);
   return (
     <div className="space-y-6 max-w-5xl mx-auto animate-in fade-in duration-300 pb-12">
       {/* Header */}
@@ -28,13 +29,13 @@ export const AethiHubDashboard: React.FC<AethiHubDashboardProps> = ({
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-600/10 border border-red-500/20 text-xs font-bold text-red-500 mb-2">
             <Bot className="w-3.5 h-3.5" />
-            Attached Aethi Hub &amp; Advanced Automation (.exe / Python Bot)
+            Your connected workspace
           </div>
           <h1 className={`text-2xl sm:text-3xl font-black tracking-tight ${isDark ? 'text-white' : 'text-neutral-900'}`}>
-            Aethi Hub Control Center
+            Aethi Devices
           </h1>
           <p className={`text-xs ${isDark ? 'text-neutral-400' : 'text-neutral-600'}`}>
-            Manage local Windows automation, DPAPI-protected secrets, SQLite state stores, and HMAC-signed command queues.
+            Connect your computer and let Aethi complete tasks on your device.
           </p>
         </div>
 
@@ -45,12 +46,12 @@ export const AethiHubDashboard: React.FC<AethiHubDashboardProps> = ({
             className="px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 text-white font-semibold text-xs flex items-center gap-2 shadow-md shadow-red-950/30 transition-all"
           >
             <Database className="w-4 h-4" />
-            <span>Cloudflare D1 Workflows</span>
+            <span>Workflows</span>
           </button>
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+          <span className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border ${online&&connectionState==='ready'?'bg-emerald-500/15 text-emerald-600 border-emerald-500/30':'bg-neutral-500/10 text-neutral-500 border-neutral-500/30'}`}>
             <span className="w-2 h-2 rounded-full bg-neutral-400"></span>
-            {online?"Aethi online":"No online device"}
+            {connectionState==='checking'?"Connecting…":connectionState==='error'?"Connection unavailable":online?"Aethi online":"No online device"}
           </span>
         </div>
       </div>

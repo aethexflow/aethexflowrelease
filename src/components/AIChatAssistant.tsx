@@ -221,42 +221,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
     };
   }, []);
 
-  // Context compaction at 40 messages: preserve last 20 and archive older context silently
-  useEffect(() => {
-    if (messages.length >= 40) {
-      const older = messages.slice(0, messages.length - 20);
-      const recent = messages.slice(-20);
-      try {
-        const existingStr = localStore.getItem('aethexflow_chat_memory_notes');
-        const existing = existingStr ? JSON.parse(existingStr) : [];
-        const note = {
-          id: `note_${Date.now()}`,
-          threadId: activeThreadId,
-          timestamp: new Date().toLocaleString(),
-          archivedCount: older.length,
-          summary: older.map((m) => `${m.role}: ${m.content.slice(0, 100)}`).join('; '),
-        };
-        localStore.setItem(
-          'aethexflow_chat_memory_notes',
-          JSON.stringify([note, ...existing].slice(0, 10))
-        );
-      } catch {
-        // ignore quota errors
-      }
-      setMessages([
-        {
-          id: `note_sys_${Date.now()}`,
-          role: 'assistant',
-          content: `Archived ${older.length} earlier messages into silent device context memory. Keeping the last 20 messages active.`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          engine: 'aethi-bot',
-        },
-        ...recent,
-      ]);
-      onLogActivity?.(`Aethi archived ${older.length} messages to local memory`);
-    }
-  }, [messages.length, activeThreadId, onLogActivity]);
-
   const handleToggleSpeaking = (msg: ChatMessage) => {
     if (speakingMsgId === msg.id) {
       stopAethiTTS();
@@ -393,7 +357,7 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
       setNoticeBanner({ message: result.errors[0] });
     }
     if (result.items.length > 0) {
-      setAttachments((prev) => [...prev, ...result.items].slice(0, 4));
+      setAttachments((prev) => [...prev, ...result.items]);
     }
   };
 
@@ -935,7 +899,7 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
                     </div>
 
                     {msg.model && <p className="mt-3 text-[10px] opacity-60">{msg.engine} · {msg.model}{msg.usage?.totalTokenCount ? " · "+String(msg.usage.totalTokenCount)+" tokens" : ""}</p>}
-                    {msg.grounded!==undefined&&<p className="text-xs mt-2 text-neutral-500">{msg.grounded?'Live sources returned':'No live citations returned'}</p>}
+                    {msg.grounded && <p className="text-xs mt-2 text-neutral-500">Live sources returned</p>}
                     {msg.searchNote&&<p className="text-xs mt-1 text-amber-600">{msg.searchNote}</p>}
                     {msg.keyMoments?.length ? <div className="mt-3 border rounded-xl p-3 space-y-2"><h4 className="font-semibold">Key moments · source timestamps</h4>{msg.keyMoments.map((m,i)=><a key={i} href={m.url} target="_blank" rel="noopener noreferrer" className="block underline text-sm"><span className="font-mono">{Math.floor(m.start/60)}:{String(Number((m.start%60).toFixed(3))).padStart(2,'0')}{m.end!==null?' – '+Math.floor(m.end/60)+':'+String(Number((m.end%60).toFixed(3))).padStart(2,'0'):''}</span> · {m.label} <span className="text-xs opacity-70">({m.source})</span></a>)}</div>:null}
                     {msg.citations?.length ? <div className="flex gap-2 flex-wrap mt-2">{msg.citations.filter(s=>s.url.startsWith("https://")).map((s,i)=><a key={i} className="underline text-xs break-all" href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>)}</div>:null}
@@ -1330,3 +1294,4 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
     </div>
   );
 };
+

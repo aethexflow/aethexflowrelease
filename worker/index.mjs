@@ -85,9 +85,16 @@ async function websiteAI(e,params,route='auto',charge=null){
  if(route==='fast-edge'){if(params.planSchema)reject(422,'A native structured-output provider is required for this operation');const msgs=[{role:'system',content:params.system||'You are Aethi.'},...(params.history||[]),{role:'user',content:params.message}];if(params.attachments?.length)reject(422,'Use a Hydrogen route for native attachments');return {text:await cloud(e,msgs,params.options?.maxOutputTokens?{max_tokens:params.options.maxOutputTokens}:{}),engine:'fast-edge',model:e.AI_MODEL};}
  const choices=hydrogenProfiles(e).filter(p=>p.available);
  if(route!=='auto')return runHydrogen(e,route,params);
- const preferred=choices.find(p=>p.id==='hydrogen-cf')||choices[0];
- if(preferred){try{return await runHydrogen(e,preferred.id,params)}catch(err){const other=choices.find(p=>p.id!==preferred.id);if(other&&charge&&err instanceof HydrogenError&&[502,503,504].includes(err.status)){await charge();return runHydrogen(e,other.id,params);}throw err;}}
- if(available(e))return websiteAI(e,params,'fast-edge');
+ const ordered=[...choices].sort((a,b)=>Number(b.id==='hydrogen-cf')-Number(a.id==='hydrogen-cf'));
+ const routes=ordered.map(p=>p.id);
+ if(available(e)&&!params.planSchema&&!params.attachments?.length)routes.push('fast-edge');
+ let lastError;
+ for(const candidate of routes){
+  if(lastError&&charge)await charge();
+  try{return candidate==='fast-edge'?await websiteAI(e,params,candidate):await runHydrogen(e,candidate,params);}
+  catch(err){if(![502,503,504].includes(err?.status))throw err;lastError=err;}
+ }
+ if(lastError)throw lastError;
  reject(503,'No website AI provider configured. Configure Hydrogen or another owner-managed route.');
 }
 async function websiteNetwork(e,b){

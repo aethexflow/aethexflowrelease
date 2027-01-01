@@ -576,7 +576,8 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
         setActiveThreadTitle(String(data.threadTitle));
       }
 
-      const replyText = String(data.text || 'Processed your request in AethexFlow.');
+      if(typeof data.text!=='string'||!data.text.trim())throw new Error('The AI returned no response. Please retry.');
+      const replyText = data.text;
       const executedActions: ExecutedChatAction[] = Array.isArray(data.executedActions)
         ? data.executedActions
         : [];
@@ -626,6 +627,7 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
         });
       }
     } catch (err: unknown) {
+      if(!textToSend){setInputMessage(current=>current||rawText);setAttachments(current=>current.length?current:pendingFiles);}
       const errMsg: ChatMessage = {
         id: buildSafeDocId('err'),
         role: 'assistant',

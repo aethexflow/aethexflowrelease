@@ -1,11 +1,13 @@
 import {storeText,readText,deleteBlob} from './storage.mjs';
 import {HydrogenError} from './hydrogen.mjs';
 import {reserve} from './budget.mjs';
+import {workersAIReady} from './workers-ai.mjs';
 const rows=async(db,s,...a)=>(await db.prepare(s).bind(...a).all()).results||[];
 const run=(db,s,...a)=>db.prepare(s).bind(...a).run();
 const fail=(s,m)=>{throw new HydrogenError(s,m)};
 export async function startAI(e,uid,b){
  if(!['chat','studio'].includes(b.kind)||!b.input||typeof b.input!=='object')fail(400,'Select an AI task and input');
+ if(!workersAIReady(e))fail(503,'Configure the AI binding and WORKERS_AI_MODEL in Cloudflare Worker settings.');
  const id=crypto.randomUUID(),t=Date.now();await reserve(e,uid,'ai');await storeText(e.DB,'ai-input',uid,id,JSON.stringify(b.input));
  try{await run(e.DB,'INSERT INTO af_ai_jobs VALUES(?,?,?,?,NULL,NULL,?,?)',id,uid,b.kind,'queued',t,t)}catch(err){await deleteBlob(e.DB,'ai-input',uid,id);throw err}return {id,kind:b.kind,status:'queued',created:t};
 }
@@ -23,3 +25,4 @@ export async function processAI(e,execute){
   finally{await deleteBlob(e.DB,'ai-input',j.uid,j.id)}
  }))
 }
+

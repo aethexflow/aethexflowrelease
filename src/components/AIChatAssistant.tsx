@@ -1,4 +1,3 @@
-import {HydrogenControls, isHydrogen, type HydrogenOptions} from './HydrogenControls';
 import { api, waitCommand,runAIJob,friendlyError } from '../utils/api';
 import { localStore } from '../utils/localStore';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
@@ -122,7 +121,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
     },
   ]);
   const [selectedProfile, setSelectedProfile] = useState<string>('auto');
-  const [hydrogenOptions,setHydrogenOptions]=useState<HydrogenOptions>({search:true});
   const [inspectorOpen,setInspectorOpen]=useState(false),[packet,setPacket]=useState<any>(null),[aiJob,setAIJob]=useState(''),[aiStatus,setAIStatus]=useState(''),[copyState,setCopyState]=useState('');
 
   const [chatTitles, setChatTitles] = useState<ChatThreadTitleItem[]>([]);
@@ -220,42 +218,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
       }
     };
   }, []);
-
-  // Context compaction at 40 messages: preserve last 20 and archive older context silently
-  useEffect(() => {
-    if (messages.length >= 40) {
-      const older = messages.slice(0, messages.length - 20);
-      const recent = messages.slice(-20);
-      try {
-        const existingStr = localStore.getItem('aethexflow_chat_memory_notes');
-        const existing = existingStr ? JSON.parse(existingStr) : [];
-        const note = {
-          id: `note_${Date.now()}`,
-          threadId: activeThreadId,
-          timestamp: new Date().toLocaleString(),
-          archivedCount: older.length,
-          summary: older.map((m) => `${m.role}: ${m.content.slice(0, 100)}`).join('; '),
-        };
-        localStore.setItem(
-          'aethexflow_chat_memory_notes',
-          JSON.stringify([note, ...existing].slice(0, 10))
-        );
-      } catch {
-        // ignore quota errors
-      }
-      setMessages([
-        {
-          id: `note_sys_${Date.now()}`,
-          role: 'assistant',
-          content: `Archived ${older.length} earlier messages into silent device context memory. Keeping the last 20 messages active.`,
-          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-          engine: 'aethi-bot',
-        },
-        ...recent,
-      ]);
-      onLogActivity?.(`Aethi archived ${older.length} messages to local memory`);
-    }
-  }, [messages.length, activeThreadId, onLogActivity]);
 
   const handleToggleSpeaking = (msg: ChatMessage) => {
     if (speakingMsgId === msg.id) {
@@ -393,7 +355,7 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
       setNoticeBanner({ message: result.errors[0] });
     }
     if (result.items.length > 0) {
-      setAttachments((prev) => [...prev, ...result.items].slice(0, 4));
+      setAttachments((prev) => [...prev, ...result.items]);
     }
   };
 
@@ -570,7 +532,7 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
       const requestPacket={schema:'aethexflow.chat.packet.v1',message:text,parts:pendingFiles.map(({previewUrl,...f})=>f),meta:{language:'auto',source:'website'}};
       setPacket({request:{...requestPacket,parts:requestPacket.parts.map(({dataBase64,...f})=>({...f,...(dataBase64?{inlineBytes:'[native media omitted from inspector]'}:{})}))},response:null});
       setAIStatus('queued');
-      const data=await runAIJob('chat',{packet:requestPacket,history:historyPayload,providerProfile:selectedProfile,hydrogenOptions,threadId:activeThreadId,deviceId,siteContext},setAIJob,setAIStatus);
+      const data=await runAIJob('chat',{packet:requestPacket,history:historyPayload,providerProfile:selectedProfile,threadId:activeThreadId,deviceId,siteContext},setAIJob,setAIStatus);
       if(data.packet)setPacket(data.packet);
       if (data.threadTitle) {
         setActiveThreadTitle(String(data.threadTitle));
@@ -704,7 +666,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
                 </option>
               ))}
             </select>
-            {isHydrogen(selectedProfile)&&<details className="text-xs shrink-0"><summary className="cursor-pointer px-2 py-1">Tuning</summary><div className="absolute z-40 right-5 max-w-[calc(100vw-2.5rem)] w-[520px] bg-white text-neutral-900 border border-neutral-300 shadow-xl rounded-xl p-4"><p className="text-xs mb-3 text-amber-700">Cloud selected. Your prompt and attachments are sent to the selected provider.</p><HydrogenControls value={hydrogenOptions} onChange={setHydrogenOptions}/></div></details>}
 
             <button
               type="button"
@@ -935,7 +896,7 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
                     </div>
 
                     {msg.model && <p className="mt-3 text-[10px] opacity-60">{msg.engine} · {msg.model}{msg.usage?.totalTokenCount ? " · "+String(msg.usage.totalTokenCount)+" tokens" : ""}</p>}
-                    {msg.grounded!==undefined&&<p className="text-xs mt-2 text-neutral-500">{msg.grounded?'Live sources returned':'No live citations returned'}</p>}
+                    {msg.grounded && <p className="text-xs mt-2 text-neutral-500">Live sources returned</p>}
                     {msg.searchNote&&<p className="text-xs mt-1 text-amber-600">{msg.searchNote}</p>}
                     {msg.keyMoments?.length ? <div className="mt-3 border rounded-xl p-3 space-y-2"><h4 className="font-semibold">Key moments · source timestamps</h4>{msg.keyMoments.map((m,i)=><a key={i} href={m.url} target="_blank" rel="noopener noreferrer" className="block underline text-sm"><span className="font-mono">{Math.floor(m.start/60)}:{String(Number((m.start%60).toFixed(3))).padStart(2,'0')}{m.end!==null?' – '+Math.floor(m.end/60)+':'+String(Number((m.end%60).toFixed(3))).padStart(2,'0'):''}</span> · {m.label} <span className="text-xs opacity-70">({m.source})</span></a>)}</div>:null}
                     {msg.citations?.length ? <div className="flex gap-2 flex-wrap mt-2">{msg.citations.filter(s=>s.url.startsWith("https://")).map((s,i)=><a key={i} className="underline text-xs break-all" href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a>)}</div>:null}
@@ -1230,7 +1191,6 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
         )}
 
         <div className="flex flex-wrap gap-2 text-xs items-center">
-          <label className="flex gap-1 items-center"><input type="checkbox" checked={hydrogenOptions.search!==false} onChange={e=>setHydrogenOptions(o=>({...o,search:e.target.checked}))}/>Live search</label>
           <button type="button" className="border rounded px-2 py-1" onClick={()=>setInspectorOpen(v=>!v)}>JSON Packet Inspector</button>
           {['/help','/status','/json','/clear','/aethi','/youtube'].map(c=><button type="button" key={c} className="border rounded px-2 py-1" onClick={()=>setInputMessage(c+' ')}>{c}</button>)}
         </div>
@@ -1330,3 +1290,4 @@ export const AIChatAssistant: React.FC<AIChatAssistantProps> = ({
     </div>
   );
 };
+

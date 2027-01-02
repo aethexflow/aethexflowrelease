@@ -78,7 +78,8 @@ test('Hydrogen transports, private media and project generation contracts',async
  assert.equal(a.status,200);assert.equal(b.status,200);
  const original=globalThis.fetch,objects=new Map(),calls=[];
  const response={candidates:[{content:{parts:[{text:'private thought',thought:true},{text:'grounded answer'}]},groundingMetadata:{groundingChunks:[{web:{uri:'https://example.org/source',title:'Source'}}]}}],usageMetadata:{totalTokenCount:12},modelVersion:'mock-hydrogen'};
- env.AI={run:async(name,request)=>{calls.push({name,request});if(request.generationConfig?.responseSchema){return {candidates:[{content:{parts:[{text:JSON.stringify({name:'sample',files:[{path:'src/main.py',content:'print(1)'}],setup:'python src/main.py',steps:[{action:'sleep',seconds:1}]})}]}}]}}return response;}};
+ env.WORKERS_AI_MODEL='@cf/test/model';
+ env.AI={run:async(name,request)=>{calls.push({name,request});if(request.messages){if(request.response_format)return {response:JSON.stringify({name:'sample',files:[{path:'src/main.py',content:'print(1)'}],setup:'python src/main.py'})};return {response:'grounded answer',usage:{totalTokenCount:12}};}if(request.generationConfig?.responseSchema){return {candidates:[{content:{parts:[{text:JSON.stringify({steps:[{action:'sleep',seconds:1}]})}]}}]}}return response;}};
  env.GEMINI_API_KEY='test-secret-not-real';
  delete env.ASSETS_BUCKET;
  globalThis.fetch=async(url,init={})=>{
@@ -96,14 +97,13 @@ test('Hydrogen transports, private media and project generation contracts',async
   throw new Error('Unexpected mock route: '+url);
  };
  try{
-  const pr=await http('/api/providers',{cookie:a.cookie});assert.equal(pr.data.profiles.filter(p=>p.id.startsWith('hydrogen')).length,2);
-  const cf=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'test',providerProfile:'hydrogen-cf',threadId:'cf-test',hydrogenOptions:{thinking:'HIGH',search:true},attachments:[{name:'x.png',mimeType:'image/png',dataBase64:'iVBORw0KGgo='}]}});
-  assert.equal(cf.status,200);assert.equal(cf.data.engine,'hydrogen-cf');assert.equal(cf.data.text,'grounded answer');assert.equal(cf.data.citations[0].url,'https://example.org/source');assert.equal(calls.find(c=>c.request?.generationConfig?.thinkingConfig)?.request.generationConfig.thinkingConfig.thinkingLevel,'HIGH');assert.equal(calls[0].name,'google/gemini-4-hydrogen');assert(!JSON.stringify(cf.data).includes('private thought'));
-  const history=await http('/api/chat/thread?thread_id=cf-test',{cookie:a.cookie});assert.equal(history.data.messages[1].engine,'hydrogen-cf');assert.equal(history.data.messages[1].usage.totalTokenCount,12);
-  const direct=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'test',providerProfile:'hydrogen-google'}});assert.equal(direct.data.engine,'hydrogen-google');assert(!JSON.stringify(direct.data).includes(env.GEMINI_API_KEY));
-  assert(calls.some(c=>c.url?.includes('/models/gemini-4-hydrogen:generateContent')));
+  const pr=await http('/api/providers',{cookie:a.cookie});assert.equal(pr.data.profiles[0].id,'auto');assert.equal(pr.data.profiles[0].available,true);
+  const cf=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'test',providerProfile:'auto',threadId:'cf-test'}});
+  assert.equal(cf.status,200);assert.equal(cf.data.engine,'workers-ai');assert.equal(cf.data.text,'grounded answer');assert.equal(calls[0].name,'@cf/test/model');
+  const history=await http('/api/chat/thread?thread_id=cf-test',{cookie:a.cookie});assert.equal(history.data.messages[1].engine,'workers-ai');assert.equal(history.data.messages[1].usage.totalTokenCount,12);
+  const imageInput=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'describe',attachments:[{name:'x.png',mimeType:'image/png',dataBase64:'iVBORw0KGgo='}]}});assert.equal(imageInput.status,503);
   const project=await http('/api/ai-studio/generate',{method:'POST',cookie:a.cookie,body:{mode:'development',project:true,providerProfile:'hydrogen-cf',prompt:'build sample'}});assert.equal(project.status,200);assert.equal(project.data.project.files[0].path,'src/main.py');
-  const count=calls.length;const structured=await http('/api/ai-studio/generate',{method:'POST',cookie:a.cookie,body:{mode:'development',project:true,providerProfile:'hydrogen-cf',prompt:'build sample',options:{json:true,search:true}}});assert.equal(structured.status,200);assert.equal(calls.length-count,2);assert.equal(structured.data.project.files[0].path,'src/main.py');
+  const count=calls.length;const structured=await http('/api/ai-studio/generate',{method:'POST',cookie:a.cookie,body:{mode:'development',project:true,providerProfile:'auto',prompt:'build sample',options:{json:true}}});assert.equal(structured.status,200);assert.equal(calls.length-count,1);assert.equal(structured.data.project.files[0].path,'src/main.py');
  const plan=await http('/api/hydrogen/plan',{method:'POST',cookie:a.cookie,body:{providerProfile:'hydrogen-cf',instruction:'sleep'}});assert.equal(plan.status,200);assert.equal(plan.data.steps[0].action,'sleep');
   assert.equal((await http('/api/admin/hydrogen/models',{cookie:a.cookie})).status,403);
   const image=await http('/api/media/jobs',{method:'POST',cookie:a.cookie,body:{kind:'image',prompt:'original landscape',aspectRatio:'1:1',resolution:'1K'}});assert.equal(image.status,202);assert.equal(image.data.job.status,'queued');await worker.scheduled({cron:'* * * * *'},env);image.data=(await http('/api/media/jobs?id='+image.data.job.id,{cookie:a.cookie})).data;assert.equal(image.data.job.status,'completed');
@@ -117,7 +117,7 @@ test('Hydrogen transports, private media and project generation contracts',async
   assert.equal((await http('/api/media/jobs?id='+image.data.job.id,{cookie:a.cookie})).status,404);
   assert.equal((await http('/api/media/jobs',{cookie:b.cookie})).data.jobs.length,0);
   assert.equal((await http('/api/chat',{method:'POST',cookie:b.cookie,body:{message:'website only',providerProfile:'auto'}})).status,200);
- }finally{globalThis.fetch=original;delete env.AI;delete env.GEMINI_API_KEY;delete env.ASSETS_BUCKET}
+ }finally{globalThis.fetch=original;delete env.AI;delete env.WORKERS_AI_MODEL;delete env.GEMINI_API_KEY;delete env.ASSETS_BUCKET}
 });
 
 test('website packet, ZIP, private uploads, policies, async AI, budgets, contacts and real connector adapters',async()=>{
@@ -148,7 +148,7 @@ test('website packet, ZIP, private uploads, policies, async AI, budgets, contact
  assert.equal((await http('/api/contact',{method:'POST',body:{email:'test@example.invalid',message:'Test support request'}})).status,201);
  assert.equal((await http('/api/admin/contact',{cookie:owner.cookie})).data.messages.length,1);
  const original=globalThis.fetch,calls=[];
- env.AI={run:async(name,request)=>{calls.push(request);return {candidates:[{content:{parts:[{text:'live reply'}]},groundingMetadata:{groundingChunks:[{web:{uri:'https://example.org',title:'Evidence'}}]}}],usageMetadata:{totalTokenCount:42}}}};
+ env.WORKERS_AI_MODEL='@cf/test/model';env.AI={run:async(name,request)=>{calls.push(request);return {response:'live reply',usage:{totalTokenCount:42}}}};
  env.YOUTUBE_API_KEY='test-youtube-key';env.CONNECTOR_ENCRYPTION_KEY='test-key-'.repeat(8);env.AUTH_PEPPER='test-pepper-'.repeat(6);
  globalThis.fetch=async(url,init)=>{url=String(url);if(url.startsWith('https://www.googleapis.com/youtube/v3/videos'))return Response.json({items:[{id:'abc123XYZ00',snippet:{title:'Demo',description:'00:00 Opening\n01:30 Relevant chapter\n02:20 Finish',thumbnails:{high:{width:480,height:360}}},contentDetails:{duration:'PT3M'}}]});if(url==='https://api.github.com/user')return Response.json({login:'owner'});if(url.startsWith('https://api.github.com/user/repos'))return Response.json([{full_name:'owner/repo',html_url:'https://github.com/owner/repo',language:'Python'}]);throw Error('Unexpected provider request: '+url);};
  try{
@@ -159,7 +159,7 @@ test('website packet, ZIP, private uploads, policies, async AI, budgets, contact
   assert.equal((await http('/api/ai/jobs?id='+queued.data.job.id,{cookie:b.cookie})).status,404);
   await worker.scheduled({cron:'* * * * *'},env);
   const finished=await http('/api/ai/jobs?id='+queued.data.job.id,{cookie:a.cookie});assert.equal(finished.data.job.status,'completed');const result=finished.data.job.result;
-  assert.equal(result.packet.request.schema,'aethexflow.chat.packet.v1');assert.equal(result.packet.request.parts[0].r2_ref.id,lr.id);assert.equal(result.packet.request.parts[0].blocks[0].name,'main');assert.equal(result.packet.request.parts[1].table.sampleRows[0][0],'hello, there');assert.equal(result.keyMoments[1].start,90);assert(result.keyMoments[1].url.endsWith('t=90s'));assert(result.keyMoments.some(m=>m.start===42.25&&m.source.startsWith('uploaded captions')));assert(result.grounded);assert((await http('/api/ai/jobs',{cookie:a.cookie})).data.jobs.some(x=>x.id===queued.data.job.id&&x.status==='completed'));assert(calls.at(-1).tools.some(x=>x.googleSearch));
+  assert.equal(result.packet.request.schema,'aethexflow.chat.packet.v1');assert.equal(result.packet.request.parts[0].r2_ref.id,lr.id);assert.equal(result.packet.request.parts[0].blocks[0].name,'main');assert.equal(result.packet.request.parts[1].table.sampleRows[0][0],'hello, there');assert.equal(result.keyMoments[1].start,90);assert(result.keyMoments[1].url.endsWith('t=90s'));assert(result.keyMoments.some(m=>m.start===42.25&&m.source.startsWith('uploaded captions')));assert.equal(result.grounded,false);assert((await http('/api/ai/jobs',{cookie:a.cookie})).data.jobs.some(x=>x.id===queued.data.job.id&&x.status==='completed'));assert(calls.at(-1).messages.some(x=>x.content.includes('Structured attachment data')));
   const next=await http('/api/ai/jobs',{method:'POST',cookie:a.cookie,body:{kind:'chat',input:{message:'cancel me'}}});assert.equal(next.status,202);
   assert.equal((await http('/api/ai/jobs/cancel',{method:'POST',cookie:a.cookie,body:{id:next.data.job.id}})).data.job.status,'cancelled');
   const conn=await http('/api/connectors/connect',{method:'POST',cookie:a.cookie,body:{service:'github',token:'github-test-token-'.repeat(3)}});assert.equal(conn.status,200);
@@ -169,5 +169,23 @@ test('website packet, ZIP, private uploads, policies, async AI, budgets, contact
   assert.equal((await http('/api/admin/settings',{method:'PATCH',cookie:owner.cookie,body:{changes:{'budget.userDaily':2}}})).status,200);
   assert.equal((await http('/api/ai/jobs',{method:'POST',cookie:a.cookie,body:{kind:'chat',input:{message:'over budget'}}})).status,429);
   assert.equal((await http('/api/budget',{cookie:a.cookie})).data.unitsUsed,2);
- }finally{globalThis.fetch=original;delete env.AI;delete env.YOUTUBE_API_KEY;delete env.CONNECTOR_ENCRYPTION_KEY;delete env.AUTH_PEPPER;}
+ }finally{globalThis.fetch=original;delete env.AI;delete env.WORKERS_AI_MODEL;delete env.YOUTUBE_API_KEY;delete env.CONNECTOR_ENCRYPTION_KEY;delete env.AUTH_PEPPER;}
 });
+
+test('website AI, media extraction and bots work without a paired Aethi device',async()=>{
+ const a=await http('/api/auth/register',{method:'POST',ip:'10.3.0.1',body:{username:'website-independent',passkey:'Independent-long-password'}});assert.equal(a.status,200);
+ await env.DB.prepare("UPDATE af_config SET value=? WHERE key=?").bind('20','budget.userDaily').run();
+ env.WORKERS_AI_MODEL='text-model';env.WORKERS_AI_VISION_MODEL='vision-model';env.WORKERS_AI_STT_MODEL='speech-model';env.NETWORK_ALLOWED_ORIGINS='https://example.org';
+ const calls=[];env.AI={run:async(model,input)=>{calls.push({model,input});return model==='speech-model'?{text:'spoken words'}:{response:model==='vision-model'?'visible scene':'website answer'}}};
+ const original=globalThis.fetch;globalThis.fetch=async()=>new Response('ok',{status:200});
+ try{
+  const translated=await http('/api/translate',{method:'POST',cookie:a.cookie,body:{text:'hello',targetLang:'Urdu'}});assert.equal(translated.status,200);assert.equal(translated.data.translatedText,'website answer');
+  const vision=await http('/api/vision/analyze',{method:'POST',cookie:a.cookie,body:{imageBase64:'aGVsbG8=',mimeType:'image/png'}});assert.equal(vision.data.analysis,'visible scene');
+  const speech=await http('/api/stt/transcribe',{method:'POST',cookie:a.cookie,body:{dataBase64:'aGVsbG8=',mimeType:'audio/wav'}});assert.equal(speech.data.text,'spoken words');
+  const digest=await http('/api/bots/run',{method:'POST',cookie:a.cookie,body:{botType:'ai-digest',payload:'Content to summarize'}});assert.equal(digest.status,200);assert.equal(digest.data.summary,'website answer');assert.equal(digest.data.pending,undefined);
+  const monitor=await http('/api/bots/run',{method:'POST',cookie:a.cookie,body:{botType:'web-monitor',target:'https://example.org/'}});assert.equal(monitor.status,200);assert.equal(monitor.data.data.status,200);assert.equal(monitor.data.pending,undefined);
+  const denied=await http('/api/bots/run',{method:'POST',cookie:a.cookie,body:{botType:'web-monitor',target:'https://not-allowed.example/'}});assert.equal(denied.status,403);
+  const chat=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'Describe',attachments:[{name:'image.png',mimeType:'image/png',dataBase64:'aGVsbG8='}]}});assert.equal(chat.status,200);assert.equal(chat.data.text,'website answer');assert(calls.some(c=>c.model==='vision-model'));
+ }finally{globalThis.fetch=original;for(const k of ['AI','WORKERS_AI_MODEL','WORKERS_AI_VISION_MODEL','WORKERS_AI_STT_MODEL','NETWORK_ALLOWED_ORIGINS'])delete env[k];}
+});
+

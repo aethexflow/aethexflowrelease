@@ -124,7 +124,7 @@ export const TextTranslatorModal: React.FC<TextTranslatorModalProps> = ({
 
         {/* Content */}
         <div className="p-6 space-y-4">
-          <label className="block px-6 py-2 text-xs">Translation route <select className="ml-2 border rounded p-1 bg-transparent" value={providerProfile} onChange={e=>setProviderProfile(e.target.value)}><option className="text-neutral-900" value="auto">Local Aethi</option><option className="text-neutral-900" value="hydrogen-cf">Hydrogen · Cloudflare (cloud)</option><option className="text-neutral-900" value="hydrogen-google">Hydrogen · AI Studio (cloud)</option></select></label>
+          <label className="block px-6 py-2 text-xs">Translation route <select className="ml-2 border rounded p-1 bg-transparent" value={providerProfile} onChange={e=>setProviderProfile(e.target.value)}><option className="text-neutral-900" value="auto">Cloudflare Workers AI</option></select></label>
         {/* Language selector toolbar */}
           <div className={`flex items-center justify-between gap-3 p-2 rounded-xl border ${
             isDark ? 'border-neutral-800 bg-neutral-900/40' : 'border-neutral-200 bg-neutral-50'
@@ -289,3 +289,4 @@ export const TextTranslatorModal: React.FC<TextTranslatorModalProps> = ({
     </div>
   );
 };
+

@@ -101,7 +101,7 @@ test('Hydrogen transports, private media and project generation contracts',async
   const cf=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'test',providerProfile:'auto',threadId:'cf-test'}});
   assert.equal(cf.status,200);assert.equal(cf.data.engine,'workers-ai');assert.equal(cf.data.text,'grounded answer');assert.equal(calls[0].name,'@cf/test/model');
   const history=await http('/api/chat/thread?thread_id=cf-test',{cookie:a.cookie});assert.equal(history.data.messages[1].engine,'workers-ai');assert.equal(history.data.messages[1].usage.totalTokenCount,12);
-  const imageInput=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'describe',attachments:[{name:'x.png',mimeType:'image/png',dataBase64:'iVBORw0KGgo='}]}});assert.equal(imageInput.status,422);
+  const imageInput=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'describe',attachments:[{name:'x.png',mimeType:'image/png',dataBase64:'iVBORw0KGgo='}]}});assert.equal(imageInput.status,503);
   const project=await http('/api/ai-studio/generate',{method:'POST',cookie:a.cookie,body:{mode:'development',project:true,providerProfile:'hydrogen-cf',prompt:'build sample'}});assert.equal(project.status,200);assert.equal(project.data.project.files[0].path,'src/main.py');
   const count=calls.length;const structured=await http('/api/ai-studio/generate',{method:'POST',cookie:a.cookie,body:{mode:'development',project:true,providerProfile:'auto',prompt:'build sample',options:{json:true}}});assert.equal(structured.status,200);assert.equal(calls.length-count,1);assert.equal(structured.data.project.files[0].path,'src/main.py');
  const plan=await http('/api/hydrogen/plan',{method:'POST',cookie:a.cookie,body:{providerProfile:'hydrogen-cf',instruction:'sleep'}});assert.equal(plan.status,200);assert.equal(plan.data.steps[0].action,'sleep');
@@ -170,5 +170,22 @@ test('website packet, ZIP, private uploads, policies, async AI, budgets, contact
   assert.equal((await http('/api/ai/jobs',{method:'POST',cookie:a.cookie,body:{kind:'chat',input:{message:'over budget'}}})).status,429);
   assert.equal((await http('/api/budget',{cookie:a.cookie})).data.unitsUsed,2);
  }finally{globalThis.fetch=original;delete env.AI;delete env.WORKERS_AI_MODEL;delete env.YOUTUBE_API_KEY;delete env.CONNECTOR_ENCRYPTION_KEY;delete env.AUTH_PEPPER;}
+});
+
+test('website AI, media extraction and bots work without a paired Aethi device',async()=>{
+ const a=await http('/api/auth/register',{method:'POST',ip:'10.3.0.1',body:{username:'website-independent',passkey:'Independent-long-password'}});assert.equal(a.status,200);
+ await env.DB.prepare("UPDATE af_config SET value=? WHERE key=?").bind('20','budget.userDaily').run();
+ env.WORKERS_AI_MODEL='text-model';env.WORKERS_AI_VISION_MODEL='vision-model';env.WORKERS_AI_STT_MODEL='speech-model';env.NETWORK_ALLOWED_ORIGINS='https://example.org';
+ const calls=[];env.AI={run:async(model,input)=>{calls.push({model,input});return model==='speech-model'?{text:'spoken words'}:{response:model==='vision-model'?'visible scene':'website answer'}}};
+ const original=globalThis.fetch;globalThis.fetch=async()=>new Response('ok',{status:200});
+ try{
+  const translated=await http('/api/translate',{method:'POST',cookie:a.cookie,body:{text:'hello',targetLang:'Urdu'}});assert.equal(translated.status,200);assert.equal(translated.data.translatedText,'website answer');
+  const vision=await http('/api/vision/analyze',{method:'POST',cookie:a.cookie,body:{imageBase64:'aGVsbG8=',mimeType:'image/png'}});assert.equal(vision.data.analysis,'visible scene');
+  const speech=await http('/api/stt/transcribe',{method:'POST',cookie:a.cookie,body:{dataBase64:'aGVsbG8=',mimeType:'audio/wav'}});assert.equal(speech.data.text,'spoken words');
+  const digest=await http('/api/bots/run',{method:'POST',cookie:a.cookie,body:{botType:'ai-digest',payload:'Content to summarize'}});assert.equal(digest.status,200);assert.equal(digest.data.summary,'website answer');assert.equal(digest.data.pending,undefined);
+  const monitor=await http('/api/bots/run',{method:'POST',cookie:a.cookie,body:{botType:'web-monitor',target:'https://example.org/'}});assert.equal(monitor.status,200);assert.equal(monitor.data.data.status,200);assert.equal(monitor.data.pending,undefined);
+  const denied=await http('/api/bots/run',{method:'POST',cookie:a.cookie,body:{botType:'web-monitor',target:'https://not-allowed.example/'}});assert.equal(denied.status,403);
+  const chat=await http('/api/chat',{method:'POST',cookie:a.cookie,body:{message:'Describe',attachments:[{name:'image.png',mimeType:'image/png',dataBase64:'aGVsbG8='}]}});assert.equal(chat.status,200);assert.equal(chat.data.text,'website answer');assert(calls.some(c=>c.model==='vision-model'));
+ }finally{globalThis.fetch=original;for(const k of ['AI','WORKERS_AI_MODEL','WORKERS_AI_VISION_MODEL','WORKERS_AI_STT_MODEL','NETWORK_ALLOWED_ORIGINS'])delete env[k];}
 });
 

@@ -378,7 +378,7 @@ export const ZipAndVisionModal: React.FC<ZipAndVisionModalProps> = ({ isOpen, on
                       rows={3}
                       className="w-full bg-black/40 border border-white/10 rounded-xl p-3 text-xs text-white focus:border-red-500 outline-none resize-none"
                     />
-                    <label className="block text-xs mb-2">Vision route <select className="ml-1 border rounded p-1 bg-neutral-900 text-white" value={providerProfile} onChange={e=>setProviderProfile(e.target.value)}><option value="auto">Local Aethi</option><option value="hydrogen-cf">Hydrogen · Cloudflare (cloud)</option><option value="hydrogen-google">Hydrogen · AI Studio (cloud)</option></select></label>
+                    <label className="block text-xs mb-2">Vision route <select className="ml-1 border rounded p-1 bg-neutral-900 text-white" value={providerProfile} onChange={e=>setProviderProfile(e.target.value)}><option value="auto">Cloudflare Workers AI</option></select></label>
                     <button
                       onClick={handleRunVision}
                       disabled={loadingVision || !visionImage}
@@ -416,3 +416,4 @@ export const ZipAndVisionModal: React.FC<ZipAndVisionModalProps> = ({ isOpen, on
     </div>
   );
 };
+

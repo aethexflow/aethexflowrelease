@@ -65,7 +65,7 @@ const INITIAL_BOTS: BotItem[] = [
     name: 'Webhook Payload Relay',
     botType: 'webhook-relay',
     category: 'Integration',
-    description: 'Sends a JSON payload from your enabled desktop network adapter.',
+    description: 'Sends a JSON payload to an owner-approved network endpoint.',
     status: 'Active',
     target: '',
     payload: '{"event":"aethexflow.release","version":"4.2.0","status":"example"}',
@@ -121,7 +121,7 @@ export const BotRentalCreator: React.FC<BotRentalCreatorProps> = ({
   const [newBotTarget, setNewBotTarget] = useState<string>('https://example.com');
   const [newBotPayload, setNewBotPayload] = useState<string>('');
 
-  const handleDetailsBot=async(bot:BotItem)=>{alert('This bot is saved in your workspace. Run it from the bot card; external network requests execute on your enabled Aethi device.');};
+  const handleDetailsBot=async(bot:BotItem)=>{alert('This bot is saved in your workspace. Run it from the bot card. External network targets use the website Worker and require owner configuration.');};
 
   useEffect(() => {
     localStore.setItem('aethexflow_real_bots_v42', JSON.stringify(bots));
@@ -552,3 +552,4 @@ export const BotRentalCreator: React.FC<BotRentalCreatorProps> = ({
     </div>
   );
 };
+

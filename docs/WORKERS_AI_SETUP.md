@@ -4,4 +4,6 @@ Chat and the text and development modes of AI Studio use this Worker's Workers A
 
 Set the Worker variable in the same deployment configuration used by Wrangler, or configure Wrangler to retain dashboard variables. `wrangler.toml` already declares the `AI` binding. Deploy after configuration. The GitHub Actions deploy requires the Cloudflare API token and account ID in the repository's Actions configuration.
 
-This route accepts text and text-extracted attachments. Native image, audio, video, and PDF inputs need a separately configured compatible media or extraction workflow; the chat route returns an error instead of claiming they were analyzed. Image and video generation retain their existing separate media configuration.
+To enable website image analysis and audio transcription without Aethi, set `WORKERS_AI_VISION_MODEL` to a model accepting the Cloudflare vision `messages` plus `image` input, and `WORKERS_AI_STT_MODEL` to a transcription model accepting an `audio` byte array. Model capabilities vary, so select compatible models. Text translation and AI Digest use `WORKERS_AI_MODEL`. The website network monitor and webhook relay use `NETWORK_ALLOWED_ORIGINS`, a comma-separated list of owner-approved HTTPS origins.
+
+Text and extracted image/audio content can be used in chat and Studio. Native PDF and video analysis still need a compatible extraction workflow; these inputs return an error instead of claiming analysis. Image and video generation retain their separate media configuration.
